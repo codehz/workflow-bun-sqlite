@@ -1,0 +1,22 @@
+{
+  "name": "@codehz/workflow-bun-sqlite",
+  "module": "index.ts",
+  "type": "module",
+  "devDependencies": {
+    "@types/bun": "latest",
+    "drizzle-kit": "^0.31.8"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@vercel/queue": "^0.0.0-alpha.33",
+    "@workflow/errors": "^4.0.1-beta.13",
+    "@workflow/world": "^4.0.1-beta.11",
+    "@workflow/world-local": "^4.0.1-beta.24",
+    "cbor-x": "^1.6.0",
+    "drizzle-orm": "^0.45.1",
+    "ulid": "^3.0.2",
+    "zod": "^4.3.4"
+  }
+}
