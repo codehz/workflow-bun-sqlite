@@ -127,7 +127,7 @@ export const streams = sqliteTable(
     chunkId: text("id").$type<`chnk_${string}`>().notNull(),
     streamId: text("stream_id").notNull(),
     runId: text("run_id"),
-    chunkData: blob("data").notNull(),
+    chunkData: blob("data", { mode: "buffer" }).notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .default(sqliteNowMs)
       .notNull(),
@@ -136,5 +136,40 @@ export const streams = sqliteTable(
   (tb) => [
     primaryKey({ columns: [tb.streamId, tb.chunkId] }),
     index("idx_streams_run_id").on(tb.runId),
+  ],
+);
+
+const queueJobStatus = textEnum("status", [
+  "pending",
+  "processing",
+  "completed",
+  "failed",
+] as const);
+
+export const queueJobs = sqliteTable(
+  "queue_jobs",
+  {
+    jobId: text("job_id").primaryKey(),
+    name: text("name").notNull(),
+    data: Cbor<any>()("data"),
+    status: queueJobStatus("status").notNull(),
+    attempt: integer("attempt").notNull().default(1),
+    retryLimit: integer("retry_limit").notNull().default(3),
+    singletonKey: text("singleton_key").unique(),
+    nextRunAt: integer("next_run_at", { mode: "timestamp_ms" })
+      .default(sqliteNowMs)
+      .notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .default(sqliteNowMs)
+      .notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .default(sqliteNowMs)
+      .$onUpdateFn(() => new Date())
+      .notNull(),
+  },
+  (tb) => [
+    index("idx_queue_jobs_name_status").on(tb.name, tb.status),
+    index("idx_queue_jobs_singleton_key").on(tb.singletonKey),
+    index("idx_queue_jobs_next_run_at").on(tb.nextRunAt),
   ],
 );
