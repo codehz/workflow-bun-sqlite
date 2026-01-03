@@ -1,5 +1,6 @@
 {
   "name": "@codehz/workflow-bun-sqlite",
+  "version": "0.0.1",
   "module": "src/index.ts",
   "type": "module",
   "devDependencies": {
@@ -37,6 +38,5 @@
       "import": "./dist/index.mjs",
       "types": "./dist/index.d.mts"
     }
-  },
-  "version": "0.0.1"
+  }
 }
