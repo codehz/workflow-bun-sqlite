@@ -11,7 +11,7 @@ export type Drizzle = ReturnType<typeof createClient>;
 export function createClient(database: Database) {
   const client = drizzle(database, { schema: Schema });
   migrate(client, {
-    migrationsFolder: join(import.meta.path, "../../drizzle"),
+    migrationsFolder: join(import.meta.path, "../drizzle"),
   });
   return client;
 }
