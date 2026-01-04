@@ -21,27 +21,27 @@ function createStorage(drizzle: Drizzle): Storage {
   };
 }
 
-const dbConnections = new Map<string, Database>();
+const cachedWorlds = new WeakMap<SqliteWorldConfig, World>();
 
-function getOrCreateDatabase(connectionString: string): Database {
-  let db = dbConnections.get(connectionString);
-  if (!db) {
-    db = new Database(connectionString);
-    dbConnections.set(connectionString, db);
+const defaultConfig = {
+  connectionString: process.env.WORKFLOW_SQLITE_URL || "file:world.sqlite",
+  jobPrefix: process.env.WORKFLOW_SQLITE_JOB_PREFIX,
+  queueConcurrency:
+    parseInt(process.env.WORKFLOW_SQLITE_WORKER_CONCURRENCY || "10", 10) || 10,
+};
+
+export function createWorld(config: SqliteWorldConfig = defaultConfig): World {
+  if (cachedWorlds.has(config)) {
+    return cachedWorlds.get(config)!;
   }
-  return db;
+
+  const world = createNewWorld(config);
+  cachedWorlds.set(config, world);
+  return world;
 }
 
-export function createWorld(
-  config: SqliteWorldConfig = {
-    connectionString: process.env.WORKFLOW_SQLITE_URL || "file:world.sqlite",
-    jobPrefix: process.env.WORKFLOW_SQLITE_JOB_PREFIX,
-    queueConcurrency:
-      parseInt(process.env.WORKFLOW_SQLITE_WORKER_CONCURRENCY || "10", 10) ||
-      10,
-  },
-): World & { start(): Promise<void> } {
-  const sqlite = getOrCreateDatabase(config.connectionString);
+function createNewWorld(config: SqliteWorldConfig): World {
+  const sqlite = new Database(config.connectionString);
   const drizzle = createClient(sqlite);
   const boss = new SqliteBoss(drizzle);
   const queue = createQueue(boss, config);
