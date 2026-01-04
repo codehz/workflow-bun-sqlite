@@ -21,6 +21,17 @@ function createStorage(drizzle: Drizzle): Storage {
   };
 }
 
+const dbConnections = new Map<string, Database>();
+
+function getOrCreateDatabase(connectionString: string): Database {
+  let db = dbConnections.get(connectionString);
+  if (!db) {
+    db = new Database(connectionString);
+    dbConnections.set(connectionString, db);
+  }
+  return db;
+}
+
 export function createWorld(
   config: SqliteWorldConfig = {
     connectionString: process.env.WORKFLOW_SQLITE_URL || "file:world.sqlite",
@@ -30,7 +41,7 @@ export function createWorld(
       10,
   },
 ): World & { start(): Promise<void> } {
-  const sqlite = new Database(config.connectionString);
+  const sqlite = getOrCreateDatabase(config.connectionString);
   const drizzle = createClient(sqlite);
   const boss = new SqliteBoss(drizzle);
   const queue = createQueue(boss, config);
