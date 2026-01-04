@@ -42,7 +42,7 @@ export function createQueue(
   const createQueueHandler = localWorld.createQueueHandler;
 
   const getDeploymentId: Queue["getDeploymentId"] = async () => {
-    return "postgres";
+    return "sqlite";
   };
 
   const createdQueues = new Map<string, Promise<void>>();
