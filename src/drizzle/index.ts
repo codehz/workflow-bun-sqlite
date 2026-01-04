@@ -12,6 +12,7 @@ export function createClient(database: Database) {
   const client = drizzle(database, { schema: Schema });
   migrate(client, {
     migrationsFolder: join(__dirname, "../drizzle"),
+    migrationsTable: "__workflows_migrations",
   });
   return client;
 }
