@@ -348,7 +348,7 @@ export class SqliteBoss extends EventEmitter {
   async deleteCompletedJobs(olderThan?: Date): Promise<number> {
     const cutoffDate = olderThan ?? new Date(Date.now() - 24 * 60 * 60 * 1000) // default 24h
 
-    const result = await this.db
+    const _result = await this.db
       .delete(queueJobs)
       .where(and(eq(queueJobs.status, 'completed'), lt(queueJobs.updatedAt, cutoffDate)))
 
