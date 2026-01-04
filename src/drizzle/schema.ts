@@ -25,7 +25,7 @@ const workflowRunStatus = textEnum("status", WorkflowRunStatusSchema.options);
 
 const stepStatus = textEnum("step_status", StepStatusSchema.options);
 
-const sqliteNowMs = sql`cast((julianday('now') - 2440587.5)*86400000 as integer)`;
+const sqliteNowMs = sql`(cast((julianday('now') - 2440587.5)*86400000 as integer))`;
 
 export const runs = sqliteTable(
   "workflow_runs",
