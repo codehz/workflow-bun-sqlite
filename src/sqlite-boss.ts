@@ -122,14 +122,6 @@ export class SqliteBoss extends EventEmitter {
 
       // Emit event to trigger processing
       this.emit("job:queued", { jobId, name });
-
-      // Trigger processing if handler is registered
-      const handler = this.workHandlers.get(name);
-      if (handler) {
-        this.processQueue(name, handler).catch((error) => {
-          this.emit("error", { phase: "processQueue", jobId, error });
-        });
-      }
     } catch (error) {
       this.emit("error", { phase: "send", jobId, error });
       throw error;
