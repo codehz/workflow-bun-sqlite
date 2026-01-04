@@ -1,17 +1,17 @@
-import * as Stream from "node:stream";
-import { JsonTransport } from "@vercel/queue";
+import * as Stream from 'node:stream'
+import { JsonTransport } from '@vercel/queue'
 import {
   MessageId,
   type Queue,
   QueuePayloadSchema,
   type QueuePrefix,
   type ValidQueueName,
-} from "@workflow/world";
-import { createLocalWorld } from "@workflow/world-local";
-import { monotonicFactory } from "ulid";
-import { MessageData } from "./boss.js";
-import type { SqliteWorldConfig } from "./config.js";
-import { SqliteBoss, type Job } from "./sqlite-boss.js";
+} from '@workflow/world'
+import { createLocalWorld } from '@workflow/world-local'
+import { monotonicFactory } from 'ulid'
+import { MessageData } from './boss.js'
+import type { SqliteWorldConfig } from './config.js'
+import { SqliteBoss, type Job } from './sqlite-boss.js'
 
 /**
  * The SQLite queue works by creating two queue types with SqliteBoss:
@@ -27,42 +27,42 @@ export function createQueue(
   boss: SqliteBoss,
   config: SqliteWorldConfig,
 ): Queue & { start(): Promise<void> } {
-  const port = process.env.PORT ? Number(process.env.PORT) : undefined;
-  const localWorld = createLocalWorld({ dataDir: undefined, port });
+  const port = process.env.PORT ? Number(process.env.PORT) : undefined
+  const localWorld = createLocalWorld({ dataDir: undefined, port })
 
-  const transport = new JsonTransport();
-  const generateMessageId = monotonicFactory();
+  const transport = new JsonTransport()
+  const generateMessageId = monotonicFactory()
 
-  const prefix = config.jobPrefix || "workflow_";
+  const prefix = config.jobPrefix || 'workflow_'
   const Queues = {
     __wkf_workflow_: `${prefix}flows`,
     __wkf_step_: `${prefix}steps`,
-  } as const satisfies Record<QueuePrefix, string>;
+  } as const satisfies Record<QueuePrefix, string>
 
-  const createQueueHandler = localWorld.createQueueHandler;
+  const createQueueHandler = localWorld.createQueueHandler
 
-  const getDeploymentId: Queue["getDeploymentId"] = async () => {
-    return "sqlite";
-  };
-
-  const createdQueues = new Map<string, Promise<void>>();
-
-  function createQueue(name: string) {
-    let createdQueue = createdQueues.get(name);
-    if (!createdQueue) {
-      createdQueue = boss.createQueue(name);
-      createdQueues.set(name, createdQueue);
-    }
-    return createdQueue;
+  const getDeploymentId: Queue['getDeploymentId'] = async () => {
+    return 'sqlite'
   }
 
-  const queue: Queue["queue"] = async (queue, message, opts) => {
-    await boss.start();
-    const [prefix, queueId] = parseQueueName(queue);
-    const jobName = Queues[prefix];
-    await createQueue(jobName);
-    const body = transport.serialize(message);
-    const messageId = MessageId.parse(`msg_${generateMessageId()}`);
+  const createdQueues = new Map<string, Promise<void>>()
+
+  function createQueue(name: string) {
+    let createdQueue = createdQueues.get(name)
+    if (!createdQueue) {
+      createdQueue = boss.createQueue(name)
+      createdQueues.set(name, createdQueue)
+    }
+    return createdQueue
+  }
+
+  const queue: Queue['queue'] = async (queue, message, opts) => {
+    await boss.start()
+    const [prefix, queueId] = parseQueueName(queue)
+    const jobName = Queues[prefix]
+    await createQueue(jobName)
+    const body = transport.serialize(message)
+    const messageId = MessageId.parse(`msg_${generateMessageId()}`)
     await boss.send({
       name: jobName,
       options: {
@@ -76,40 +76,33 @@ export function createQueue(
         messageId,
         idempotencyKey: opts?.idempotencyKey,
       }),
-    });
-    return { messageId };
-  };
+    })
+    return { messageId }
+  }
 
   async function setupListener(queue: QueuePrefix, jobName: string) {
-    await createQueue(jobName);
+    await createQueue(jobName)
     // Register a single work handler for this queue
     // SqliteBoss is event-driven and processes jobs serially per queue
-    await boss.work(jobName, work);
+    await boss.work(jobName, work)
 
     async function work(jobs: Job[]) {
       for (const job of jobs) {
-        const messageData = MessageData.parse(job.data);
-        const bodyStream = Stream.Readable.toWeb(
-          Stream.Readable.from([messageData.data]),
-        );
-        const body = await transport.deserialize(
-          bodyStream as ReadableStream<Uint8Array>,
-        );
-        const message = QueuePayloadSchema.parse(body);
-        const queueName = `${queue}${messageData.id}` as const;
+        const messageData = MessageData.parse(job.data)
+        const bodyStream = Stream.Readable.toWeb(Stream.Readable.from([messageData.data]))
+        const body = await transport.deserialize(bodyStream as ReadableStream<Uint8Array>)
+        const message = QueuePayloadSchema.parse(body)
+        const queueName = `${queue}${messageData.id}` as const
         await localWorld.queue(queueName, message, {
           idempotencyKey: messageData.idempotencyKey,
-        });
+        })
       }
     }
   }
 
   async function setupListeners() {
-    for (const [prefix, jobName] of Object.entries(Queues) as [
-      QueuePrefix,
-      string,
-    ][]) {
-      await setupListener(prefix, jobName);
+    for (const [prefix, jobName] of Object.entries(Queues) as [QueuePrefix, string][]) {
+      await setupListener(prefix, jobName)
     }
   }
 
@@ -118,18 +111,18 @@ export function createQueue(
     getDeploymentId,
     queue,
     async start() {
-      await boss.start();
-      await setupListeners();
+      await boss.start()
+      await setupListeners()
     },
-  };
+  }
 }
 
 const parseQueueName = (name: ValidQueueName): [QueuePrefix, string] => {
-  const prefixes: QueuePrefix[] = ["__wkf_step_", "__wkf_workflow_"];
+  const prefixes: QueuePrefix[] = ['__wkf_step_', '__wkf_workflow_']
   for (const prefix of prefixes) {
     if (name.startsWith(prefix)) {
-      return [prefix, name.slice(prefix.length)];
+      return [prefix, name.slice(prefix.length)]
     }
   }
-  throw new Error(`Invalid queue name: ${name}`);
-};
+  throw new Error(`Invalid queue name: ${name}`)
+}

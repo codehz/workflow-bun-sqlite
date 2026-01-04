@@ -1,7 +1,7 @@
-import type { Config } from "drizzle-kit";
+import type { Config } from 'drizzle-kit'
 
 export default {
-  schema: "./src/drizzle/schema.ts",
-  dialect: "sqlite",
-  out: "./drizzle",
-} satisfies Config;
+  schema: './src/drizzle/schema.ts',
+  dialect: 'sqlite',
+  out: './drizzle',
+} satisfies Config

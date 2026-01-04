@@ -1,46 +1,46 @@
-import { and, eq, lt, lte, ne } from "drizzle-orm";
-import { EventEmitter } from "node:events";
-import { monotonicFactory } from "ulid";
-import type { Drizzle } from "./drizzle/index.js";
-import { queueJobs } from "./drizzle/schema.js";
+import { and, eq, lt, lte, ne } from 'drizzle-orm'
+import { EventEmitter } from 'node:events'
+import { monotonicFactory } from 'ulid'
+import type { Drizzle } from './drizzle/index.js'
+import { queueJobs } from './drizzle/schema.js'
 
 /**
  * Type definitions for SqliteBoss
  */
 export type Job = {
-  id: string;
-  name: string;
-  data: any;
-  attempt: number;
-  retryLimit: number;
-  singletonKey: string | null;
-};
+  id: string
+  name: string
+  data: any
+  attempt: number
+  retryLimit: number
+  singletonKey: string | null
+}
 
 export type SendOptions = {
-  name: string;
+  name: string
   options: {
-    singletonKey?: string;
-    retryLimit?: number;
-  };
-  data: any;
-};
+    singletonKey?: string
+    retryLimit?: number
+  }
+  data: any
+}
 
-export type WorkHandler = (jobs: Job[]) => Promise<void>;
+export type WorkHandler = (jobs: Job[]) => Promise<void>
 
 /**
  * SqliteBoss - SQLite-based job queue manager for Bun applications
  * Manages asynchronous task queuing with support for retries, idempotency, and event-driven processing
  */
 export class SqliteBoss extends EventEmitter {
-  private db: Drizzle;
-  private generateJobId = monotonicFactory();
-  private workHandlers = new Map<string, WorkHandler>();
-  private isInitialized = false;
-  private pendingTasks: Set<Promise<void>> = new Set();
+  private db: Drizzle
+  private generateJobId = monotonicFactory()
+  private workHandlers = new Map<string, WorkHandler>()
+  private isInitialized = false
+  private pendingTasks: Set<Promise<void>> = new Set()
 
   constructor(db: Drizzle) {
-    super();
-    this.db = db;
+    super()
+    this.db = db
   }
 
   /**
@@ -48,19 +48,19 @@ export class SqliteBoss extends EventEmitter {
    */
   async start(): Promise<SqliteBoss> {
     if (this.isInitialized) {
-      return this;
+      return this
     }
 
     try {
       // Tables are created by Drizzle migrations, so we just verify they exist
       // and scan for any pending jobs that need processing
-      await this.scanPendingJobs();
-      this.isInitialized = true;
-      this.emit("started");
-      return this;
+      await this.scanPendingJobs()
+      this.isInitialized = true
+      this.emit('started')
+      return this
     } catch (error) {
-      this.emit("error", { phase: "start", error });
-      throw error;
+      this.emit('error', { phase: 'start', error })
+      throw error
     }
   }
 
@@ -69,8 +69,8 @@ export class SqliteBoss extends EventEmitter {
    */
   async createQueue(name: string): Promise<void> {
     // Validate queue name format
-    if (!name || typeof name !== "string") {
-      throw new Error(`Invalid queue name: ${name}`);
+    if (!name || typeof name !== 'string') {
+      throw new Error(`Invalid queue name: ${name}`)
     }
     // Queue registration is implicit in our design, just validate the name
   }
@@ -80,13 +80,13 @@ export class SqliteBoss extends EventEmitter {
    */
   async send(options: SendOptions): Promise<void> {
     if (!this.isInitialized) {
-      await this.start();
+      await this.start()
     }
 
-    const { name, options: opts, data } = options;
-    const jobId = `job_${this.generateJobId()}`;
-    const singletonKey = opts?.singletonKey;
-    const retryLimit = opts?.retryLimit ?? 3;
+    const { name, options: opts, data } = options
+    const jobId = `job_${this.generateJobId()}`
+    const singletonKey = opts?.singletonKey
+    const retryLimit = opts?.retryLimit ?? 3
 
     try {
       // Check if singleton key already exists
@@ -94,17 +94,12 @@ export class SqliteBoss extends EventEmitter {
         const existing = await this.db
           .select()
           .from(queueJobs)
-          .where(
-            and(
-              eq(queueJobs.singletonKey, singletonKey),
-              ne(queueJobs.status, "completed"),
-            ),
-          )
-          .limit(1);
+          .where(and(eq(queueJobs.singletonKey, singletonKey), ne(queueJobs.status, 'completed')))
+          .limit(1)
 
         if (existing.length > 0) {
           // Job already queued, skip insertion
-          return;
+          return
         }
       }
 
@@ -113,18 +108,18 @@ export class SqliteBoss extends EventEmitter {
         jobId,
         name,
         data,
-        status: "pending",
+        status: 'pending',
         attempt: 1,
         retryLimit,
         singletonKey: singletonKey ?? null,
         nextRunAt: new Date(),
-      });
+      })
 
       // Emit event to trigger processing
-      this.emit("job:queued", { jobId, name });
+      this.emit('job:queued', { jobId, name })
     } catch (error) {
-      this.emit("error", { phase: "send", jobId, error });
-      throw error;
+      this.emit('error', { phase: 'send', jobId, error })
+      throw error
     }
   }
 
@@ -133,29 +128,26 @@ export class SqliteBoss extends EventEmitter {
    */
   async work(name: string, handler: WorkHandler): Promise<void> {
     if (!this.isInitialized) {
-      await this.start();
+      await this.start()
     }
 
-    this.workHandlers.set(name, handler);
+    this.workHandlers.set(name, handler)
 
     // Start listening for jobs queued on this name
-    this.on("job:queued", async (event: { jobId: string; name: string }) => {
+    this.on('job:queued', async (event: { jobId: string; name: string }) => {
       if (event.name === name) {
-        await this.processQueue(name, handler);
+        await this.processQueue(name, handler)
       }
-    });
+    })
 
     // Scan for any existing pending jobs for this queue
-    await this.processQueue(name, handler);
+    await this.processQueue(name, handler)
   }
 
   /**
    * Process all pending jobs in a queue
    */
-  private async processQueue(
-    name: string,
-    handler: WorkHandler,
-  ): Promise<void> {
+  private async processQueue(name: string, handler: WorkHandler): Promise<void> {
     while (true) {
       try {
         // Get pending jobs for this queue
@@ -165,23 +157,23 @@ export class SqliteBoss extends EventEmitter {
           .where(
             and(
               eq(queueJobs.name, name),
-              eq(queueJobs.status, "pending"),
+              eq(queueJobs.status, 'pending'),
               lte(queueJobs.nextRunAt, new Date()),
             ),
           )
-          .orderBy(queueJobs.nextRunAt);
+          .orderBy(queueJobs.nextRunAt)
 
         if (jobs.length === 0) {
-          break;
+          break
         }
 
         // Process jobs one by one
         for (const job of jobs) {
-          await this.processJob(job, handler);
+          await this.processJob(job, handler)
         }
       } catch (error) {
-        this.emit("error", { phase: "processQueue", name, error });
-        break;
+        this.emit('error', { phase: 'processQueue', name, error })
+        break
       }
     }
   }
@@ -193,16 +185,16 @@ export class SqliteBoss extends EventEmitter {
     job: typeof queueJobs.$inferSelect,
     handler: WorkHandler,
   ): Promise<void> {
-    const jobId = job.jobId;
+    const jobId = job.jobId
     try {
       // Update status to processing
       await this.db
         .update(queueJobs)
         .set({
-          status: "processing",
+          status: 'processing',
           updatedAt: new Date(),
         })
-        .where(eq(queueJobs.jobId, jobId));
+        .where(eq(queueJobs.jobId, jobId))
 
       // Convert DB job to handler Job type
       const handlerJob: Job = {
@@ -212,66 +204,66 @@ export class SqliteBoss extends EventEmitter {
         attempt: job.attempt,
         retryLimit: job.retryLimit,
         singletonKey: job.singletonKey,
-      };
+      }
 
       // Call handler
-      this.emit("job:processing", { jobId, name: job.name });
-      await handler([handlerJob]);
+      this.emit('job:processing', { jobId, name: job.name })
+      await handler([handlerJob])
 
       // Mark as completed
       await this.db
         .update(queueJobs)
         .set({
-          status: "completed",
+          status: 'completed',
           updatedAt: new Date(),
         })
-        .where(eq(queueJobs.jobId, jobId));
+        .where(eq(queueJobs.jobId, jobId))
 
-      this.emit("job:completed", { jobId, name: job.name });
+      this.emit('job:completed', { jobId, name: job.name })
     } catch (error) {
       // Handle retry logic
-      const nextAttempt = job.attempt + 1;
-      const isLastAttempt = nextAttempt > job.retryLimit;
+      const nextAttempt = job.attempt + 1
+      const isLastAttempt = nextAttempt > job.retryLimit
 
       if (isLastAttempt) {
         // Mark as failed
         await this.db
           .update(queueJobs)
           .set({
-            status: "failed",
+            status: 'failed',
             attempt: nextAttempt,
             updatedAt: new Date(),
           })
-          .where(eq(queueJobs.jobId, jobId));
+          .where(eq(queueJobs.jobId, jobId))
 
-        this.emit("job:failed", {
+        this.emit('job:failed', {
           jobId,
           name: job.name,
           error,
           attempt: nextAttempt,
-        });
+        })
       } else {
         // Schedule retry with exponential backoff (capped at 30s)
-        const delayMs = Math.min(nextAttempt * 1000, 30000);
-        const nextRunAt = new Date(Date.now() + delayMs);
+        const delayMs = Math.min(nextAttempt * 1000, 30000)
+        const nextRunAt = new Date(Date.now() + delayMs)
 
         await this.db
           .update(queueJobs)
           .set({
-            status: "pending",
+            status: 'pending',
             attempt: nextAttempt,
             nextRunAt,
             updatedAt: new Date(),
           })
-          .where(eq(queueJobs.jobId, jobId));
+          .where(eq(queueJobs.jobId, jobId))
 
-        this.emit("job:retry", {
+        this.emit('job:retry', {
           jobId,
           name: job.name,
           attempt: nextAttempt,
           nextRetryAt: nextRunAt,
           error,
-        });
+        })
       }
     }
   }
@@ -284,21 +276,16 @@ export class SqliteBoss extends EventEmitter {
       const pendingJobs = await this.db
         .select()
         .from(queueJobs)
-        .where(
-          and(
-            eq(queueJobs.status, "pending"),
-            lte(queueJobs.nextRunAt, new Date()),
-          ),
-        );
+        .where(and(eq(queueJobs.status, 'pending'), lte(queueJobs.nextRunAt, new Date())))
 
       if (pendingJobs.length > 0) {
-        this.emit("scanned:pending", {
+        this.emit('scanned:pending', {
           count: pendingJobs.length,
           jobs: pendingJobs.map((j) => ({ jobId: j.jobId, name: j.name })),
-        });
+        })
       }
     } catch (error) {
-      this.emit("error", { phase: "scanPendingJobs", error });
+      this.emit('error', { phase: 'scanPendingJobs', error })
     }
   }
 
@@ -306,17 +293,13 @@ export class SqliteBoss extends EventEmitter {
    * Get a single job by ID
    */
   async getJob(jobId: string): Promise<Job | null> {
-    const jobs = await this.db
-      .select()
-      .from(queueJobs)
-      .where(eq(queueJobs.jobId, jobId))
-      .limit(1);
+    const jobs = await this.db.select().from(queueJobs).where(eq(queueJobs.jobId, jobId)).limit(1)
 
     if (jobs.length === 0) {
-      return null;
+      return null
     }
 
-    const job = jobs[0]!;
+    const job = jobs[0]!
     return {
       id: job.jobId,
       name: job.name,
@@ -324,7 +307,7 @@ export class SqliteBoss extends EventEmitter {
       attempt: job.attempt,
       retryLimit: job.retryLimit,
       singletonKey: job.singletonKey,
-    };
+    }
   }
 
   /**
@@ -332,79 +315,71 @@ export class SqliteBoss extends EventEmitter {
    */
   async updateJobStatus(
     jobId: string,
-    status: "pending" | "processing" | "completed" | "failed",
+    status: 'pending' | 'processing' | 'completed' | 'failed',
     attempt?: number,
     nextRunAt?: Date,
   ): Promise<void> {
     const updates: Record<string, any> = {
       status,
       updatedAt: new Date(),
-    };
+    }
 
     if (attempt !== undefined) {
-      updates.attempt = attempt;
+      updates.attempt = attempt
     }
 
     if (nextRunAt !== undefined) {
-      updates.nextRunAt = nextRunAt;
+      updates.nextRunAt = nextRunAt
     }
 
-    await this.db
-      .update(queueJobs)
-      .set(updates)
-      .where(eq(queueJobs.jobId, jobId));
+    await this.db.update(queueJobs).set(updates).where(eq(queueJobs.jobId, jobId))
   }
 
   /**
    * Delete a job (cleanup completed jobs)
    */
   async deleteJob(jobId: string): Promise<void> {
-    await this.db.delete(queueJobs).where(eq(queueJobs.jobId, jobId));
+    await this.db.delete(queueJobs).where(eq(queueJobs.jobId, jobId))
   }
 
   /**
    * Delete completed jobs older than a certain date
    */
   async deleteCompletedJobs(olderThan?: Date): Promise<number> {
-    const cutoffDate = olderThan ?? new Date(Date.now() - 24 * 60 * 60 * 1000); // default 24h
+    const cutoffDate = olderThan ?? new Date(Date.now() - 24 * 60 * 60 * 1000) // default 24h
 
     const result = await this.db
       .delete(queueJobs)
-      .where(
-        and(
-          eq(queueJobs.status, "completed"),
-          lt(queueJobs.updatedAt, cutoffDate),
-        ),
-      );
+      .where(and(eq(queueJobs.status, 'completed'), lt(queueJobs.updatedAt, cutoffDate)))
 
     // Note: Drizzle's delete returns different types, we'll just return 0
     // In production, you might want to use raw SQL to get affected row count
-    return 0;
+    return 0
   }
 
   /**
    * Graceful shutdown
    */
   async shutdown(): Promise<void> {
-    this.removeAllListeners();
+    this.removeAllListeners()
 
     // Wait for pending tasks to complete
-    const timeout = 30000; // 30 second timeout
-    const startTime = Date.now();
+    const timeout = 30000 // 30 second timeout
+    const startTime = Date.now()
 
     while (this.pendingTasks.size > 0) {
       if (Date.now() - startTime > timeout) {
-        this.emit("warning", {
-          phase: "shutdown",
+        this.emit('warning', {
+          phase: 'shutdown',
           message: `Timeout waiting for ${this.pendingTasks.size} tasks to complete`,
-        });
-        break;
+        })
+        break
       }
 
-      await Promise.race(this.pendingTasks);
+      await Promise.race(this.pendingTasks)
     }
 
-    this.isInitialized = false;
-    this.emit("shutdown");
+    this.isInitialized = false
+    this.emit('shutdown')
   }
 }
