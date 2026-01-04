@@ -2,7 +2,7 @@ CREATE TABLE `events` (
 	`id` text PRIMARY KEY NOT NULL,
 	`type` text NOT NULL,
 	`correlation_id` text,
-	`created_at` integer DEFAULT cast((julianday('now') - 2440587.5)*86400000 as integer) NOT NULL,
+	`created_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL,
 	`run_id` text NOT NULL,
 	`payload_cbor` blob
 );
@@ -16,12 +16,29 @@ CREATE TABLE `hooks` (
 	`owner_id` text NOT NULL,
 	`project_id` text NOT NULL,
 	`environment` text NOT NULL,
-	`created_at` integer DEFAULT cast((julianday('now') - 2440587.5)*86400000 as integer) NOT NULL,
+	`created_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL,
 	`metadata_cbor` blob
 );
 --> statement-breakpoint
 CREATE INDEX `idx_hooks_run_id` ON `hooks` (`run_id`);--> statement-breakpoint
 CREATE INDEX `idx_hooks_token` ON `hooks` (`token`);--> statement-breakpoint
+CREATE TABLE `queue_jobs` (
+	`job_id` text PRIMARY KEY NOT NULL,
+	`name` text NOT NULL,
+	`data` blob,
+	`status` text NOT NULL,
+	`attempt` integer DEFAULT 1 NOT NULL,
+	`retry_limit` integer DEFAULT 3 NOT NULL,
+	`singleton_key` text,
+	`next_run_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL,
+	`created_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL,
+	`updated_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `queue_jobs_singleton_key_unique` ON `queue_jobs` (`singleton_key`);--> statement-breakpoint
+CREATE INDEX `idx_queue_jobs_name_status` ON `queue_jobs` (`name`,`status`);--> statement-breakpoint
+CREATE INDEX `idx_queue_jobs_singleton_key` ON `queue_jobs` (`singleton_key`);--> statement-breakpoint
+CREATE INDEX `idx_queue_jobs_next_run_at` ON `queue_jobs` (`next_run_at`);--> statement-breakpoint
 CREATE TABLE `workflow_runs` (
 	`run_id` text PRIMARY KEY NOT NULL,
 	`output` blob,
@@ -31,8 +48,8 @@ CREATE TABLE `workflow_runs` (
 	`execution_context` blob,
 	`input_cbor` blob,
 	`error` text,
-	`created_at` integer DEFAULT cast((julianday('now') - 2440587.5)*86400000 as integer) NOT NULL,
-	`updated_at` integer DEFAULT cast((julianday('now') - 2440587.5)*86400000 as integer) NOT NULL,
+	`created_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL,
+	`updated_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL,
 	`completed_at` integer,
 	`started_at` integer,
 	`expired_at` integer
@@ -51,8 +68,8 @@ CREATE TABLE `steps` (
 	`attempt` integer NOT NULL,
 	`started_at` integer,
 	`completed_at` integer,
-	`created_at` integer DEFAULT cast((julianday('now') - 2440587.5)*86400000 as integer) NOT NULL,
-	`updated_at` integer DEFAULT cast((julianday('now') - 2440587.5)*86400000 as integer) NOT NULL,
+	`created_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL,
+	`updated_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL,
 	`retry_after` integer
 );
 --> statement-breakpoint
@@ -63,7 +80,7 @@ CREATE TABLE `streams` (
 	`stream_id` text NOT NULL,
 	`run_id` text,
 	`data` blob NOT NULL,
-	`created_at` integer DEFAULT cast((julianday('now') - 2440587.5)*86400000 as integer) NOT NULL,
+	`created_at` integer DEFAULT (cast((julianday('now') - 2440587.5)*86400000 as integer)) NOT NULL,
 	`eof` integer NOT NULL,
 	PRIMARY KEY(`stream_id`, `id`)
 );
